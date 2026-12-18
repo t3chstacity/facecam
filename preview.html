@@ -1,0 +1,672 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FaceCam Swapper</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #0b0d13;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+}
+
+header {
+    height: 70px;
+    padding: 0 25px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #242735;
+    background: #11141d;
+}
+
+.logo {
+    font-size: 21px;
+    font-weight: bold;
+    color: #8b7aff;
+}
+
+.status {
+    font-size: 12px;
+    color: #aaa;
+}
+
+.container {
+    max-width: 1450px;
+    margin: auto;
+    padding: 25px;
+}
+
+h2 {
+    font-size: 17px;
+    margin-bottom: 15px;
+}
+
+.panels {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+}
+
+.panel {
+    background: #151923;
+    border: 1px solid #292e3c;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.panel-header {
+    padding: 15px;
+    border-bottom: 1px solid #292e3c;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.panel-content {
+    padding: 12px;
+}
+
+.preview {
+    width: 100%;
+    height: 300px;
+    background: #080a10;
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.preview video,
+.preview canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.placeholder {
+    color: #626879;
+    font-size: 13px;
+}
+
+#referencePreview {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: none;
+}
+
+#overlayFace {
+    position: absolute;
+    width: 125px;
+    height: 165px;
+    object-fit: cover;
+    border-radius: 45%;
+    display: none;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    opacity: .85;
+    border: 1px solid #9a8cff;
+}
+
+.controls {
+    margin-top: 22px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+}
+
+.control-card {
+    background: #151923;
+    border: 1px solid #292e3c;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.axis {
+    margin: 18px 0;
+}
+
+.axis label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 10px;
+    color: #c4c7d0;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #8977ff;
+    cursor: pointer;
+}
+
+button {
+    background: #7665ed;
+    color: white;
+    border: none;
+    padding: 11px 17px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 13px;
+    margin: 5px 3px;
+}
+
+button:hover {
+    background: #9485ff;
+}
+
+button.secondary {
+    background: #292e3c;
+}
+
+button.secondary:hover {
+    background: #3b4254;
+}
+
+.upload {
+    width: 100%;
+    padding: 10px;
+    background: #202536;
+    border: 1px dashed #575f78;
+    color: #bbb;
+    border-radius: 7px;
+    margin-top: 12px;
+}
+
+.actions {
+    margin-top: 18px;
+}
+
+small {
+    color: #7e879a;
+    font-size: 11px;
+}
+
+@media(max-width: 950px) {
+    .panels {
+        grid-template-columns: 1fr;
+    }
+
+    .controls {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">◈ FaceCam Swapper</div>
+    <div class="status" id="cameraStatus">
+        ● Camera Offline
+    </div>
+</header>
+
+<div class="container">
+
+    <h2>Face Processing Studio</h2>
+
+    <div class="panels">
+
+        <!-- REFERENCE FACE -->
+        <div class="panel">
+            <div class="panel-header">
+                01 / Reference Face
+            </div>
+
+            <div class="panel-content">
+                <div class="preview">
+                    <span class="placeholder" id="referencePlaceholder">
+                        Upload reference image
+                    </span>
+
+                    <img id="referencePreview">
+                </div>
+
+                <input
+                    type="file"
+                    id="faceUpload"
+                    class="upload"
+                    accept="image/*"
+                >
+
+                <small>Choose an image you have permission to use.</small>
+            </div>
+        </div>
+
+
+        <!-- CAMERA FEED -->
+        <div class="panel">
+            <div class="panel-header">
+                02 / Live Camera
+            </div>
+
+            <div class="panel-content">
+                <div class="preview">
+                    <video
+                        id="camera"
+                        autoplay
+                        muted
+                        playsinline>
+                    </video>
+                </div>
+
+                <div class="actions">
+                    <button onclick="startCamera()">
+                        Start Camera
+                    </button>
+
+                    <button
+                        class="secondary"
+                        onclick="stopCamera()">
+                        Stop Camera
+                    </button>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- FINAL PREVIEW -->
+        <div class="panel">
+            <div class="panel-header">
+                03 / Face Preview
+            </div>
+
+            <div class="panel-content">
+
+                <div class="preview" id="finalPreview">
+
+                    <video
+                        id="previewVideo"
+                        autoplay
+                        muted
+                        playsinline>
+                    </video>
+
+                    <img id="overlayFace">
+
+                    <span
+                        class="placeholder"
+                        id="previewPlaceholder"
+                        style="position:absolute">
+                        Preview unavailable
+                    </span>
+
+                </div>
+
+                <div class="actions">
+                    <button onclick="resetRotation()">
+                        Reset Rotation
+                    </button>
+
+                    <button
+                        class="secondary"
+                        onclick="toggleOverlay()">
+                        Toggle Overlay
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+
+    <!-- ROTATION CONTROLS -->
+    <div class="controls">
+
+        <div class="control-card">
+
+            <h2>3D Head Rotation</h2>
+
+            <p>
+                <small>
+                    Adjust the reference image's orientation.
+                </small>
+            </p>
+
+            <div class="axis">
+                <label>
+                    <span>X Axis / Pitch</span>
+                    <span id="xValue">0°</span>
+                </label>
+
+                <input
+                    type="range"
+                    id="rotateX"
+                    min="-60"
+                    max="60"
+                    value="0">
+            </div>
+
+            <div class="axis">
+                <label>
+                    <span>Y Axis / Yaw</span>
+                    <span id="yValue">0°</span>
+                </label>
+
+                <input
+                    type="range"
+                    id="rotateY"
+                    min="-90"
+                    max="90"
+                    value="0">
+            </div>
+
+            <div class="axis">
+                <label>
+                    <span>Z Axis / Roll</span>
+                    <span id="zValue">0°</span>
+                </label>
+
+                <input
+                    type="range"
+                    id="rotateZ"
+                    min="-90"
+                    max="90"
+                    value="0">
+            </div>
+
+            <button onclick="resetRotation()">
+                Reset XYZ
+            </button>
+
+        </div>
+
+
+        <!-- ADDITIONAL SETTINGS -->
+        <div class="control-card">
+
+            <h2>Preview Settings</h2>
+
+            <div class="axis">
+                <label>
+                    Overlay Size
+                    <span id="sizeValue">125px</span>
+                </label>
+
+                <input
+                    type="range"
+                    id="faceSize"
+                    min="70"
+                    max="240"
+                    value="125">
+            </div>
+
+            <div class="axis">
+                <label>
+                    Overlay Opacity
+                    <span id="opacityValue">85%</span>
+                </label>
+
+                <input
+                    type="range"
+                    id="faceOpacity"
+                    min="10"
+                    max="100"
+                    value="85">
+            </div>
+
+            <div class="axis">
+                <label>
+                    Horizontal Position
+                    <span id="positionValue">50%</span>
+                </label>
+
+                <input
+                    type="range"
+                    id="facePosition"
+                    min="0"
+                    max="100"
+                    value="50">
+            </div>
+
+            <button onclick="resetSettings()">
+                Reset Settings
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+// CAMERA SYSTEM
+
+const camera = document.getElementById("camera");
+const previewVideo = document.getElementById("previewVideo");
+
+let cameraStream = null;
+
+async function startCamera() {
+
+    try {
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                width: 1280,
+                height: 720
+            },
+            audio: false
+        });
+
+        camera.srcObject = cameraStream;
+        previewVideo.srcObject = cameraStream;
+
+        document.getElementById("cameraStatus").innerText =
+            "● Camera Online";
+
+        document.getElementById("previewPlaceholder").style.display =
+            "none";
+
+    } catch(error) {
+
+        alert("Camera access failed: " + error.message);
+
+    }
+
+}
+
+
+function stopCamera() {
+
+    if(cameraStream) {
+
+        cameraStream.getTracks().forEach(track => track.stop());
+
+        cameraStream = null;
+
+        camera.srcObject = null;
+        previewVideo.srcObject = null;
+
+        document.getElementById("cameraStatus").innerText =
+            "● Camera Offline";
+
+        document.getElementById("previewPlaceholder").style.display =
+            "block";
+
+    }
+
+}
+
+
+// REFERENCE IMAGE UPLOAD
+
+const faceUpload = document.getElementById("faceUpload");
+
+const referencePreview =
+    document.getElementById("referencePreview");
+
+const overlayFace =
+    document.getElementById("overlayFace");
+
+
+faceUpload.addEventListener("change", function(event) {
+
+    const file = event.target.files[0];
+
+    if(!file) return;
+
+    if(!file.type.startsWith("image/")) {
+        alert("Please select an image file.");
+        return;
+    }
+
+    const imageURL = URL.createObjectURL(file);
+
+    referencePreview.src = imageURL;
+    overlayFace.src = imageURL;
+
+    referencePreview.style.display = "block";
+    overlayFace.style.display = "block";
+
+    document.getElementById("referencePlaceholder")
+        .style.display = "none";
+
+});
+
+
+// XYZ ROTATION SYSTEM
+
+const rotateX = document.getElementById("rotateX");
+const rotateY = document.getElementById("rotateY");
+const rotateZ = document.getElementById("rotateZ");
+
+
+function updateRotation() {
+
+    const x = rotateX.value;
+    const y = rotateY.value;
+    const z = rotateZ.value;
+
+    document.getElementById("xValue").innerText = x + "°";
+    document.getElementById("yValue").innerText = y + "°";
+    document.getElementById("zValue").innerText = z + "°";
+
+    overlayFace.style.transform =
+        `perspective(600px)
+         rotateX(${x}deg)
+         rotateY(${y}deg)
+         rotateZ(${z}deg)`;
+
+}
+
+
+[rotateX, rotateY, rotateZ].forEach(control => {
+
+    control.addEventListener("input", updateRotation);
+
+});
+
+
+// OVERLAY SIZE
+
+const faceSize = document.getElementById("faceSize");
+
+faceSize.addEventListener("input", function() {
+
+    overlayFace.style.width = this.value + "px";
+
+    document.getElementById("sizeValue").innerText =
+        this.value + "px";
+
+});
+
+
+// OPACITY
+
+const faceOpacity = document.getElementById("faceOpacity");
+
+faceOpacity.addEventListener("input", function() {
+
+    overlayFace.style.opacity = this.value / 100;
+
+    document.getElementById("opacityValue").innerText =
+        this.value + "%";
+
+});
+
+
+// HORIZONTAL POSITION
+
+const facePosition = document.getElementById("facePosition");
+
+facePosition.addEventListener("input", function() {
+
+    overlayFace.style.left = this.value + "%";
+    overlayFace.style.transform += "";
+
+    document.getElementById("positionValue").innerText =
+        this.value + "%";
+
+});
+
+
+// OVERLAY VISIBILITY
+
+function toggleOverlay() {
+
+    overlayFace.style.display =
+        overlayFace.style.display === "none"
+        ? "block"
+        : "none";
+
+}
+
+
+// RESET ROTATION
+
+function resetRotation() {
+
+    rotateX.value = 0;
+    rotateY.value = 0;
+    rotateZ.value = 0;
+
+    updateRotation();
+
+}
+
+
+// RESET SETTINGS
+
+function resetSettings() {
+
+    faceSize.value = 125;
+    faceOpacity.value = 85;
+    facePosition.value = 50;
+
+    overlayFace.style.width = "125px";
+    overlayFace.style.opacity = "0.85";
+    overlayFace.style.left = "50%";
+
+    document.getElementById("sizeValue").innerText = "125px";
+    document.getElementById("opacityValue").innerText = "85%";
+    document.getElementById("positionValue").innerText = "50%";
+
+}
+
+
+// INITIALIZE
+
+updateRotation();
+
+</script>
+
+</body>
+</html>
